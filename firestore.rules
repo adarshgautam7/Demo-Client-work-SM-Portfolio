@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (must match authenticated request.auth.uid)
+    // Fields:
+    //   - uid: string (required, immutable, must equal request.auth.uid)
+    //   - displayName: string (required, 1..100 chars)
+    //   - email: string (required, immutable, must equal request.auth.token.email)
+    //   - photoURL: string | null (required, null or string <= 500 chars)
+    //   - emailVerified: bool (required, immutable, must equal request.auth.token.email_verified)
+    //   - provider: string (required, immutable, 'google' | 'email_otp')
+    //   - createdAt: timestamp (required, immutable, must equal request.time on create)
+    //   - updatedAt: timestamp (required, must equal request.time on create/update)
+    //   - lastLoginAt: timestamp (required, must equal request.time on create; unchanged or request.time on update)
+    //   - role: string (required, immutable, must equal 'user' on create)
+    //   - profileCompleted: bool (required)
+    //
+    // Collection: email_otps (server-only via Admin SDK)
+    //   - All client read/write access explicitly denied.
+    //
+    // Collection: otp_rate_limits (server-only via Admin SDK)
+    //   - All client read/write access explicitly denied.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUser(data) {
+      let allowedFields = [
+        'uid',
+        'displayName',
+        'email',
+        'photoURL',
+        'emailVerified',
+        'provider',
+        'createdAt',
+        'updatedAt',
+        'lastLoginAt',
+        'role',
+        'profileCompleted'
+      ];
+      return hasOnlyAllowedFields(allowedFields)
+        && hasRequiredFields(allowedFields)
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.role is string
+        && data.email is string
+        && data.emailVerified is bool
+        && data.provider in ['google', 'email_otp']
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.profileCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Server-only OTP and rate-limit collections (Admin SDK bypasses rules)
+    match /email_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    match /otp_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+
+    // User profiles: owner-only get, strict create/update validation, no list/delete
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && request.resource.data.role == 'user'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.emailVerified == request.auth.token.email_verified
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastLoginAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'profileCompleted',
+          'lastLoginAt',
+          'updatedAt'
+        ])
+        && areImmutableFieldsUnchanged([
+          'uid',
+          'role',
+          'email',
+          'emailVerified',
+          'provider',
+          'createdAt'
+        ])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.emailVerified == resource.data.emailVerified
+        && request.resource.data.provider == resource.data.provider
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.lastLoginAt == resource.data.lastLoginAt
+          || request.resource.data.lastLoginAt == request.time);
+
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

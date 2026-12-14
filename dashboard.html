@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Member Dashboard | SMRITI Portfolio</title>
+  <meta name="description" content="Protected member dashboard for SMRITI Civil Engineering Portfolio.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="light">
+  <div class="drafting-grid" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-container">
+      <a href="/" class="brand-logo">
+        <span>SMRITI</span>
+      </a>
+
+      <div class="nav-actions">
+        <button id="theme-toggle" class="theme-btn" title="Toggle Blueprint / Drafting View" aria-label="Toggle Theme">
+          <svg class="sun-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="moon-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+
+        <a href="/" class="btn btn-secondary btn-compact">Portfolio</a>
+        <button type="button" id="btn-sign-out" class="btn btn-nav-resume hidden">
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-main">
+    <div class="container">
+      <!-- Auth Guard Loading Screen -->
+      <div id="dash-loading" class="auth-card auth-loading-card">
+        <div class="auth-spinner" aria-hidden="true"></div>
+        <p class="auth-loading-text">Checking authentication...</p>
+      </div>
+
+      <!-- Protected Dashboard Content (only shown when authenticated) -->
+      <section id="dash-content" class="dashboard-shell hidden" aria-label="Protected Member Dashboard">
+        <div class="dash-header-card">
+          <div class="dash-user-identity">
+            <div id="dash-avatar" class="dash-avatar" aria-hidden="true">U</div>
+            <div>
+              <div class="draft-indicator">
+                <span class="draft-dot"></span>
+                <span class="draft-label">AUTHENTICATED SESSION // PROTECTED</span>
+              </div>
+              <h1 id="dash-welcome" class="dash-title">Welcome</h1>
+              <p id="dash-email" class="dash-email"></p>
+            </div>
+          </div>
+
+          <div class="dash-badges">
+            <span id="dash-provider-badge" class="dash-pill">Provider: &mdash;</span>
+            <span id="dash-role-badge" class="dash-pill">Role: user</span>
+            <span id="dash-verified-badge" class="dash-pill dash-pill-verified">Verified</span>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <!-- Profile Settings Card -->
+          <div class="dash-card">
+            <span class="section-tag">ACCOUNT PROFILE</span>
+            <h2 class="dash-card-title">Profile Details</h2>
+            <p class="dash-card-desc">Update your display name or mark your profile as complete. Protected fields like role and email are managed by the server.</p>
+
+            <div id="dash-alert" class="auth-alert hidden" role="alert" aria-live="polite"></div>
+
+            <form id="profile-form" class="auth-form">
+              <div class="form-group">
+                <label for="profile-display-name" class="auth-label">Display Name</label>
+                <input type="text" id="profile-display-name" class="form-input" maxlength="100" required>
+              </div>
+
+              <div class="form-group dash-checkbox-row">
+                <input type="checkbox" id="profile-completed">
+                <label for="profile-completed" class="dash-checkbox-label">Mark profile as completed</label>
+              </div>
+
+              <button type="submit" id="btn-save-profile" class="btn btn-primary">
+                <span>Save Changes</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Portfolio Resources & Session Info Card -->
+          <div class="dash-card">
+            <span class="section-tag">RESOURCES &amp; SESSION</span>
+            <h2 class="dash-card-title">Protected Access</h2>
+            <p class="dash-card-desc">Your session is backed by Firebase Authentication and strict Firestore Security Rules.</p>
+
+            <dl class="dash-meta-list">
+              <div class="dash-meta-item">
+                <dt>User ID (UID)</dt>
+                <dd id="meta-uid" class="mono-val">&mdash;</dd>
+              </div>
+              <div class="dash-meta-item">
+                <dt>Last Login</dt>
+                <dd id="meta-last-login">&mdash;</dd>
+              </div>
+              <div class="dash-meta-item">
+                <dt>Account Created</dt>
+                <dd id="meta-created-at">&mdash;</dd>
+              </div>
+            </dl>
+
+            <div class="dash-resource-actions">
+              <a href="assets/resume.html" target="_blank" class="btn btn-secondary">
+                <span>View Full Resume</span>
+              </a>
+              <a href="/#projects" class="btn btn-secondary">
+                <span>Browse Case Studies</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

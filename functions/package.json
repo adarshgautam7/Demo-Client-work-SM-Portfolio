@@ -1,0 +1,12 @@
+{
+  "name": "smriti-portfolio-functions",
+  "description": "Firebase Cloud Functions for secure 6-digit Email OTP authentication",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}
