@@ -2120,6 +2120,77 @@ body {
   margin-bottom: 5px;
 }
 
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.auth-label-row .auth-label {
+  margin-bottom: 0;
+}
+
+.auth-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent-color);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.auth-link-btn:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap .form-input {
+  padding-right: 40px;
+}
+
+.auth-toggle-pw {
+  position: absolute;
+  right: 10px;
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.auth-toggle-pw:hover {
+  color: var(--text-primary);
+}
+
+/* Mandatory Auth Gate Lock */
+body[data-auth-locked="true"] .site-header,
+body[data-auth-locked="true"] main,
+body[data-auth-locked="true"] .site-footer {
+  filter: blur(6px);
+  pointer-events: none;
+  user-select: none;
+  transition: filter 0.3s ease;
+}
+
+.modal-overlay.auth-gate-locked {
+  background-color: rgba(10, 12, 16, 0.82);
+  backdrop-filter: blur(10px);
+}
+
 .auth-submit-btn {
   width: 100%;
   justify-content: center;

@@ -16,6 +16,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
   updateProfile,
   onAuthStateChanged,
   signOut
@@ -27,6 +28,9 @@ let isProcessingAuthAction = false;
 let pendingVerificationCreds = null; // In-memory only for Resend Verification Email
 let pendingProtectedAction = null;
 let authMode = "login"; // 'login' | 'signup'
+let isAuthGateLocked = false;
+let authGateTimer = null;
+const AUTH_GATE_DELAY_MS = 2000;
 
 // DOM Elements
 const els = {
@@ -56,6 +60,8 @@ const els = {
   authNameInput: document.getElementById("auth-name"),
   authEmailInput: document.getElementById("auth-email"),
   authPasswordInput: document.getElementById("auth-password"),
+  authTogglePw: document.getElementById("auth-toggle-pw"),
+  authForgotBtn: document.getElementById("auth-forgot-btn"),
   authSubmitBtn: document.getElementById("auth-submit-btn"),
   authFeedback: document.getElementById("auth-feedback"),
   authResendContainer: document.getElementById("auth-resend-container"),
@@ -69,7 +75,7 @@ function getFriendlyAuthError(error) {
     case "auth/invalid-credential":
     case "auth/wrong-password":
     case "auth/user-not-found":
-      return "Invalid email or password. Please check your credentials and try again.";
+      return "Invalid email or password. If you haven't created an email account yet, use the Sign Up tab — or if you previously signed in with Google, use Continue with Google or Forgot password?.";
     case "auth/email-already-in-use":
       return "An account with this email already exists. Please log in instead.";
     case "auth/invalid-email":
@@ -149,6 +155,46 @@ function setAllAuthButtonsDisabled(disabled) {
   if (els.authResendBtn) els.authResendBtn.disabled = disabled;
 }
 
+// Mandatory Auth Gate Helpers
+function setAuthGateLocked(locked) {
+  isAuthGateLocked = locked;
+  if (locked) {
+    document.body.setAttribute("data-auth-locked", "true");
+    els.authModal?.classList.add("auth-gate-locked");
+    els.authModalClose?.classList.add("hidden");
+  } else {
+    document.body.removeAttribute("data-auth-locked");
+    els.authModal?.classList.remove("auth-gate-locked");
+    els.authModalClose?.classList.remove("hidden");
+  }
+}
+
+function cancelAuthGate() {
+  if (authGateTimer) {
+    clearTimeout(authGateTimer);
+    authGateTimer = null;
+  }
+  setAuthGateLocked(false);
+}
+
+function scheduleAuthGate() {
+  if (authGateTimer) {
+    clearTimeout(authGateTimer);
+  }
+  if (currentVerifiedUser) return;
+
+  authGateTimer = setTimeout(() => {
+    authGateTimer = null;
+    if (!currentVerifiedUser && !isProcessingAuthAction) {
+      setAuthGateLocked(true);
+      openAuthModal(
+        "login",
+        "Please sign in with Google or a verified email to continue exploring the portfolio."
+      );
+    }
+  }, AUTH_GATE_DELAY_MS);
+}
+
 // Modal Open / Close
 function openAuthModal(mode = "login", infoMessage = null) {
   if (!els.authModal) return;
@@ -161,8 +207,9 @@ function openAuthModal(mode = "login", infoMessage = null) {
   document.body.style.overflow = "hidden";
 }
 
-function closeAuthModal() {
+function closeAuthModal(force = false) {
   if (!els.authModal) return;
+  if (isAuthGateLocked && !force) return;
   els.authModal.classList.remove("active");
   els.authModal.setAttribute("aria-hidden", "true");
   document.body.style.overflow = "";
@@ -177,6 +224,7 @@ function switchAuthMode(mode) {
     els.authTabSignup?.classList.add("active");
     els.authTabLogin?.classList.remove("active");
     els.authNameGroup?.classList.remove("hidden");
+    els.authForgotBtn?.classList.add("hidden");
     if (els.authSubmitBtn) {
       els.authSubmitBtn.innerHTML = `<span>Create Account &amp; Verify Email</span>`;
     }
@@ -187,6 +235,7 @@ function switchAuthMode(mode) {
     els.authTabLogin?.classList.add("active");
     els.authTabSignup?.classList.remove("active");
     els.authNameGroup?.classList.add("hidden");
+    els.authForgotBtn?.classList.remove("hidden");
     if (els.authSubmitBtn) {
       els.authSubmitBtn.innerHTML = `<span>Sign In with Email</span>`;
     }
@@ -233,6 +282,7 @@ function updateAuthUI(user) {
   currentVerifiedUser = isVerified ? user : null;
 
   if (isVerified) {
+    cancelAuthGate();
     const displayName = user.displayName || user.email?.split("@")[0] || "Verified User";
     const email = user.email || "";
 
@@ -247,12 +297,16 @@ function updateAuthUI(user) {
     renderAvatar(els.dropdownUserAvatar, els.dropdownUserInitials, user.photoURL, displayName, email);
 
     document.body.setAttribute("data-auth", "verified");
+    if (els.authModal?.classList.contains("active")) {
+      closeAuthModal(true);
+    }
   } else {
     els.navAuthLoggedIn?.classList.add("hidden");
     els.navAuthLoggedOut?.classList.remove("hidden");
     els.navUserDropdown?.classList.remove("open");
     els.navUserTrigger?.setAttribute("aria-expanded", "false");
     document.body.setAttribute("data-auth", "guest");
+    scheduleAuthGate();
   }
 }
 
@@ -280,7 +334,8 @@ async function handleGoogleSignIn() {
 
     pendingVerificationCreds = null;
     const actionToResume = pendingProtectedAction;
-    closeAuthModal();
+    cancelAuthGate();
+    closeAuthModal(true);
     notifyToast(`Welcome, ${user.displayName || user.email}!`);
 
     if (typeof actionToResume === "function") {
@@ -362,7 +417,8 @@ async function handleEmailAuthSubmit(event) {
       pendingVerificationCreds = null;
       const actionToResume = pendingProtectedAction;
       els.authForm?.reset();
-      closeAuthModal();
+      cancelAuthGate();
+      closeAuthModal(true);
       notifyToast(`Welcome back, ${user.displayName || user.email}!`);
 
       if (typeof actionToResume === "function") {
@@ -404,8 +460,9 @@ async function handleResendVerification() {
     if (user.emailVerified) {
       isProcessingAuthAction = false;
       pendingVerificationCreds = null;
+      cancelAuthGate();
       updateAuthUI(user);
-      closeAuthModal();
+      closeAuthModal(true);
       notifyToast("Your email is already verified! You are now signed in.");
       return;
     }
@@ -428,7 +485,42 @@ async function handleResendVerification() {
   }
 }
 
-// 4. Logout
+// 4. Forgot Password (Password Reset Email)
+async function handleForgotPassword() {
+  clearAuthFeedback();
+  const email = els.authEmailInput?.value.trim() || "";
+
+  if (!email) {
+    showAuthFeedback("Please enter your email address above, then click Forgot password?.", "info", false);
+    els.authEmailInput?.focus();
+    return;
+  }
+
+  try {
+    await sendPasswordResetEmail(auth, email);
+    showAuthFeedback(
+      `Password reset email sent to ${email}. Check your inbox (and spam folder) to set or reset your password.`,
+      "success",
+      false
+    );
+  } catch (error) {
+    console.error("Password Reset Error:", error);
+    showAuthFeedback(getFriendlyAuthError(error), "error", false);
+  }
+}
+
+// Toggle Password Visibility
+function togglePasswordVisibility() {
+  if (!els.authPasswordInput || !els.authTogglePw) return;
+  const isPassword = els.authPasswordInput.type === "password";
+  els.authPasswordInput.type = isPassword ? "text" : "password";
+  els.authTogglePw.setAttribute("aria-label", isPassword ? "Hide password" : "Show password");
+  els.authTogglePw.setAttribute("title", isPassword ? "Hide password" : "Show password");
+  els.authTogglePw.querySelector(".eye-open")?.classList.toggle("hidden", isPassword);
+  els.authTogglePw.querySelector(".eye-closed")?.classList.toggle("hidden", !isPassword);
+}
+
+// 5. Logout
 async function handleLogout() {
   try {
     await signOut(auth);
@@ -516,6 +608,8 @@ function initAuth() {
   els.authGoogleBtn?.addEventListener("click", handleGoogleSignIn);
   els.authForm?.addEventListener("submit", handleEmailAuthSubmit);
   els.authResendBtn?.addEventListener("click", handleResendVerification);
+  els.authForgotBtn?.addEventListener("click", handleForgotPassword);
+  els.authTogglePw?.addEventListener("click", togglePasswordVisibility);
 
   // Gate protected resume links
   setupProtectedResources();
