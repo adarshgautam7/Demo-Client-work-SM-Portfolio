@@ -1,43 +1,21 @@
 /**
- * Public Firebase Web App Configuration
- * Safe to expose in frontend code (never place Admin SDK keys or email API keys here).
- * Replace the placeholder values below with your Firebase Web App SDK config
- * from Firebase Console -> Project Settings -> Your apps -> Web app.
+ * Firebase Configuration & Initialization
+ * Uses Firebase Modular SDK (v11.4.0) via official Google CDN.
  */
-export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCWLJvMb7MzJv5fo-TP5mz9EUbjVwWTbn4",
+  authDomain: "smriti-protfolio-db.firebaseapp.com",
+  projectId: "smriti-protfolio-db",
+  storageBucket: "smriti-protfolio-db.firebasestorage.app",
+  messagingSenderId: "926878334897",
+  appId: "1:926878334897:web:d91b6bca0c5a3650e6c790"
 };
 
-/**
- * Optional Firebase App Check reCAPTCHA v3 Site Key (public).
- * Register your site at Firebase Console -> App Check -> Apps -> Register (reCAPTCHA v3).
- */
-export const recaptchaV3SiteKey = "";
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 
-/**
- * Cloud Functions base URL (e.g. https://us-central1-<project-id>.cloudfunctions.net)
- * Leave empty to auto-derive from firebaseConfig.projectId.
- */
-export const functionsBaseUrlOverride = "";
-
-export function isFirebaseConfigured() {
-  return Boolean(
-    firebaseConfig.apiKey &&
-    firebaseConfig.authDomain &&
-    firebaseConfig.projectId &&
-    firebaseConfig.appId
-  );
-}
-
-export function getFunctionsBaseUrl() {
-  if (functionsBaseUrlOverride) {
-    return functionsBaseUrlOverride.replace(/\/$/, "");
-  }
-  if (!firebaseConfig.projectId) return "";
-  return `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net`;
-}
+export { app, auth };
